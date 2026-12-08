@@ -1,0 +1,32 @@
+# Render Blueprint: connect this repository via Dashboard > New > Blueprint.
+# PostgreSQL is hosted on Neon; DATABASE_URL is configured in the Render dashboard.
+
+services:
+  - type: web
+    name: devlens
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: "true"
+      - key: APP_USER
+        value: devlens
+      - key: APP_PASSWORD
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: RUN_WEB
+        value: "true"
+      - key: RUN_WORKER
+        value: "true"
+      - key: WORKER_CONCURRENCY
+        value: "1"
