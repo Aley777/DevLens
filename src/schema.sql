@@ -1,14 +1,36 @@
+CREATE TABLE IF NOT EXISTS users (
+  id BIGSERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS user_sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS user_sessions_expiry_idx ON user_sessions (expires_at);
+
 CREATE TABLE IF NOT EXISTS repositories (
   id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT REFERENCES users(id) ON DELETE CASCADE,
   owner TEXT NOT NULL,
   name TEXT NOT NULL,
   default_branch TEXT,
   description TEXT,
   stars INT,
   is_private BOOLEAN NOT NULL DEFAULT false,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (owner, name)
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Scope repositories to the account that created them. Existing legacy rows remain unassigned.
+ALTER TABLE repositories ADD COLUMN IF NOT EXISTS user_id BIGINT REFERENCES users(id) ON DELETE CASCADE;
+ALTER TABLE repositories DROP CONSTRAINT IF EXISTS repositories_owner_name_key;
+CREATE UNIQUE INDEX IF NOT EXISTS repositories_user_owner_name_uidx
+  ON repositories (user_id, owner, name) WHERE user_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS analyses (
   id BIGSERIAL PRIMARY KEY,

@@ -23,6 +23,7 @@ const ago = (d) => { const s = (Date.now() - new Date(d)) / 1000; return s < 60 
 
 async function api(path, opts) {
   const res = await fetch(`/api${path}`, { headers: { 'Content-Type': 'application/json' }, ...opts, body: opts?.body ? JSON.stringify(opts.body) : undefined });
+  if (res.status === 401) { window.location.replace('/login'); throw new Error('Your session has expired.'); }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `İstek başarısız (${res.status})`);
@@ -310,4 +311,23 @@ async function route() {
   return home();
 }
 window.addEventListener('hashchange', route);
-api('/config').then((c) => { cfg = c; }).catch(() => {}).finally(route);
+async function initializeApp() {
+  try {
+    const [{ user }, c] = await Promise.all([api('/auth/me'), api('/config')]);
+    cfg = c;
+    const tools = document.getElementById('account-tools');
+    const email = document.getElementById('account-email');
+    const logout = document.getElementById('logout-button');
+    email.textContent = user.name || user.email;
+    tools.hidden = false;
+    logout.addEventListener('click', async () => {
+      logout.disabled = true;
+      try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); }
+      finally { window.location.replace('/login'); }
+    });
+    route();
+  } catch (error) {
+    if (!window.location.pathname.endsWith('/login')) window.location.replace('/login');
+  }
+}
+initializeApp();

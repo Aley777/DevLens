@@ -23,7 +23,7 @@ async function loadAnalysis(req) {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) throw new HttpError(400, 'Geçersiz analiz id');
   const { rows } = await query(
-    `SELECT a.*, r.owner, r.name, r.description, r.stars FROM analyses a JOIN repositories r ON r.id=a.repository_id WHERE a.id=$1`, [id]);
+    `SELECT a.*, r.owner, r.name, r.description, r.stars FROM analyses a JOIN repositories r ON r.id=a.repository_id WHERE a.id=$1 AND r.user_id=$2`, [id, req.user.id]);
   if (!rows[0]) throw new HttpError(404, 'Analiz bulunamadı');
   return rows[0];
 }
@@ -44,9 +44,10 @@ api.post('/analyses', limiter(60 * 60_000, 20, 'Saatte en fazla 20 analiz başla
   const branch = typeof req.body?.branch === 'string' && /^[\w./-]{1,100}$/.test(req.body.branch.trim()) ? req.body.branch.trim() : ref.ref;
   const info = await getRepo(ref.owner, ref.name);
   const { rows: [repo] } = await query(
-    `INSERT INTO repositories (owner, name, default_branch, description, stars, is_private) VALUES ($1,$2,$3,$4,$5,$6)
-     ON CONFLICT (owner, name) DO UPDATE SET default_branch=EXCLUDED.default_branch, description=EXCLUDED.description, stars=EXCLUDED.stars, is_private=EXCLUDED.is_private
-     RETURNING id`, [info.owner, info.name, info.default_branch, info.description, info.stars, info.is_private]);
+    `INSERT INTO repositories (user_id, owner, name, default_branch, description, stars, is_private) VALUES ($1,$2,$3,$4,$5,$6,$7)
+     ON CONFLICT (user_id, owner, name) WHERE user_id IS NOT NULL
+     DO UPDATE SET default_branch=EXCLUDED.default_branch, description=EXCLUDED.description, stars=EXCLUDED.stars, is_private=EXCLUDED.is_private
+     RETURNING id`, [req.user.id, info.owner, info.name, info.default_branch, info.description, info.stars, info.is_private]);
   const effBranch = branch || info.default_branch;
   const { rows: active } = await query(
     `SELECT id FROM analyses WHERE repository_id=$1 AND branch=$2 AND status IN ('queued','running') ORDER BY id DESC LIMIT 1`, [repo.id, effBranch]);
@@ -60,7 +61,7 @@ api.get('/analyses', h(async (req, res) => {
   const { rows } = await query(
     `SELECT a.id, r.owner, r.name, a.branch, a.status, a.stage, a.progress, a.created_at,
             a.summary->>'loc' AS loc, a.summary->'debt'->>'grade' AS grade, a.summary->>'cycles' AS cycles
-       FROM analyses a JOIN repositories r ON r.id=a.repository_id ORDER BY a.created_at DESC LIMIT $1`, [int(req.query.limit, 20, 1, 100)]);
+       FROM analyses a JOIN repositories r ON r.id=a.repository_id WHERE r.user_id=$1 ORDER BY a.created_at DESC LIMIT $2`, [req.user.id, int(req.query.limit, 20, 1, 100)]);
   res.json(rows.map((r) => ({ id: r.id, repository: `${r.owner}/${r.name}`, branch: r.branch, status: r.status, stage: r.stage, progress: r.progress, createdAt: r.created_at, loc: r.loc ? Number(r.loc) : null, grade: r.grade, cycles: r.cycles ? Number(r.cycles) : null })));
 }));
 

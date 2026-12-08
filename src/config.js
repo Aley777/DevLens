@@ -11,8 +11,6 @@ export const config = {
   githubToken: env.GITHUB_TOKEN || '',
   anthropicApiKey: env.ANTHROPIC_API_KEY || '',
   anthropicModel: env.ANTHROPIC_MODEL || 'claude-sonnet-5-5',
-  appUser: env.APP_USER || 'devlens',
-  appPassword: env.APP_PASSWORD || '',
   runWeb: bool(env.RUN_WEB, true),
   runWorker: bool(env.RUN_WORKER, true),
   workerConcurrency: int(env.WORKER_CONCURRENCY, 1),

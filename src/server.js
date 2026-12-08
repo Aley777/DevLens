@@ -1,29 +1,16 @@
 import express from 'express';
 import helmet from 'helmet';
-import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 import { pool } from './db.js';
 import { migrate } from './migrate.js';
 import { api } from './routes/api.js';
+import { auth } from './routes/auth.js';
+import { requireAuth, requirePageAuth } from './auth.js';
 import { startWorker } from './jobs/worker.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-
-function safeEqual(a, b) {
-  const x = crypto.createHash('sha256').update(a).digest(), y = crypto.createHash('sha256').update(b).digest();
-  return crypto.timingSafeEqual(x, y);
-}
-function basicAuth(req, res, next) {
-  if (!config.appPassword || req.path === '/healthz') return next();
-  const [scheme, token] = (req.headers.authorization || '').split(' ');
-  if (scheme === 'Basic' && token) {
-    const [user, ...rest] = Buffer.from(token, 'base64').toString().split(':');
-    if (safeEqual(user, config.appUser) && safeEqual(rest.join(':'), config.appPassword)) return next();
-  }
-  res.set('WWW-Authenticate', 'Basic realm="DevLens"').status(401).send('Kimlik doğrulama gerekli');
-}
 
 async function main() {
   await migrate();
@@ -37,21 +24,35 @@ async function main() {
     app.use(helmet({
       contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:'], connectSrc: ["'self'"], objectSrc: ["'none'"], frameAncestors: ["'none'"] } },
     }));
-    app.get('/healthz', (_req, res) => pool.query('SELECT 1').then(() => res.json({ ok: true }), () => res.status(503).json({ ok: false })));
-    app.use(basicAuth);
     app.use(express.json({ limit: '50kb' }));
-    app.use('/api', api);
+    app.get('/healthz', (_req, res) => pool.query('SELECT 1').then(() => res.json({ ok: true }), () => res.status(503).json({ ok: false })));
+
+    // Public authentication endpoints; application data remains behind a user session.
+    app.use('/api/auth', auth);
+    app.use('/api', requireAuth, api);
+
+    // The login screen and its stylesheet/script are public.
+    app.get('/login', (_req, res) => res.sendFile(path.join(root, 'public/login.html')));
+    app.get('/auth.js', (_req, res) => res.sendFile(path.join(root, 'public/auth.js')));
+    app.get('/styles.css', (_req, res) => res.sendFile(path.join(root, 'public/styles.css')));
+
+    // All application pages and static assets require a valid account session.
+    app.use(requirePageAuth);
     app.get('/vendor/d3.min.js', (_req, res) => res.sendFile(path.join(root, 'node_modules/d3/dist/d3.min.js')));
     app.use(express.static(path.join(root, 'public'), { maxAge: config.env === 'production' ? '1h' : 0 }));
     app.get('*', (_req, res) => res.sendFile(path.join(root, 'public/index.html')));
-    server = app.listen(config.port, () => console.log(`[web] http://localhost:${config.port}${config.appPassword ? ' (basic auth açık)' : ' (UYARI: APP_PASSWORD tanımlı değil, uygulama herkese açık)'}`));
+    app.use((err, _req, res, _next) => {
+      console.error('[server]', err);
+      res.status(500).json({ error: 'An unexpected server error occurred.' });
+    });
+    server = app.listen(config.port, () => console.log(`[web] listening on port ${config.port} (account authentication enabled)`));
   }
   if (config.runWorker) stopWorker = startWorker();
 
   const shutdown = async (sig) => {
-    console.log(`[server] ${sig} alındı, kapatılıyor`);
+    console.log(`[server] ${sig} received, shutting down`);
     server?.close();
-    await (await stopWorker)();
+    await stopWorker();
     await pool.end().catch(() => {});
     process.exit(0);
   };

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f3f1ec">
+<title>Sign in — DevLens</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body class="auth-page">
+<main class="auth-wrap">
+  <section class="auth-card" aria-labelledby="auth-title">
+    <a class="auth-brand" href="/" aria-label="DevLens home">
+      <span class="auth-mark" aria-hidden="true">⌕</span><span>DevLens</span>
+    </a>
+    <p class="auth-eyebrow">CODEBASE INTELLIGENCE</p>
+    <h1 id="auth-title">Welcome back.</h1>
+    <p class="auth-copy" id="auth-copy">Sign in to explore your codebase insights.</p>
+    <div class="auth-tabs" role="tablist" aria-label="Account access">
+      <button type="button" class="auth-tab active" id="login-tab" role="tab" aria-selected="true">Sign in</button>
+      <button type="button" class="auth-tab" id="register-tab" role="tab" aria-selected="false">Create account</button>
+    </div>
+    <form id="auth-form" novalidate>
+      <div class="auth-field" id="name-field" hidden>
+        <label for="name">Full name</label>
+        <input id="name" name="name" type="text" autocomplete="name" minlength="2" maxlength="60" placeholder="Your name">
+      </div>
+      <div class="auth-field">
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com">
+      </div>
+      <div class="auth-field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required minlength="10" maxlength="128" placeholder="At least 10 characters">
+      </div>
+      <div class="auth-field" id="confirm-field" hidden>
+        <label for="confirm-password">Confirm password</label>
+        <input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128" placeholder="Enter your password again">
+      </div>
+      <p class="auth-error" id="auth-error" role="alert" hidden></p>
+      <button class="auth-submit" id="submit-button" type="submit">Sign in <span aria-hidden="true">→</span></button>
+    </form>
+    <p class="auth-footnote" id="auth-footnote">Your workspace is private to your account.</p>
+  </section>
+  <p class="auth-caption">Understand your code. Ship with confidence.</p>
+</main>
+<script type="module" src="/auth.js"></script>
+</body>
+</html>
